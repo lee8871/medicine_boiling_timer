@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中药熬制提醒</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#10b981',
+                        accent: '#f59e0b',
+                        danger: '#ef4444',
+                        dark: '#1f2937',
+                        'glass-bg': 'rgba(255, 255, 255, 0.8)',
+                        'glass-border': 'rgba(255, 255, 255, 0.3)'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass {
+                background: rgba(255, 255, 255, 0.8);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+            .step-completed {
+                background-color: #dcfce7;
+                color: #166534;
+            }
+            .step-current {
+                background-color: #dbeafe;
+                color: #1e40af;
+                border-color: #3b82f6;
+            }
+            .step-pending {
+                background-color: #f3f4f6;
+                color: #6b7280;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-purple-50 min-h-screen">
+    <main class="container mx-auto px-4 py-8">
+        <!-- 主要操作区域 -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+            <h1 class="text-3xl font-bold text-center text-dark mb-6">中药熬制提醒</h1>
+            
+            <!-- 步骤信息 -->
+            <div class="mb-6">
+                <h2 id="step-title" class="text-2xl font-bold text-blue-600 mb-2">步骤 1: 将药泡水</h2>
+                <p id="step-instruction" class="text-gray-700 mb-4">请将药材放入锅中，加入适量清水浸泡</p>
+                
+                <!-- 进度条 -->
+            <div class="bg-gray-200 rounded-full h-3 mb-2">
+                <div id="progress-bar" class="bg-orange-400 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="text-xs text-gray-500">
+                <span id="progress-text">请确认已准备好开始泡水</span>
+            </div>
+        </div>
+
+        <!-- 步骤导航 -->
+            <div class="mb-6">
+                <div class="flex flex-col space-y-2 max-h-[400px] overflow-y-auto scrollbar-hide" id="step-nav-container">
+                </div>
+            </div>
+
+            <!-- 定时器显示 -->
+            <div id="timer-container" class="text-center mb-6 hidden">
+                <div class="flex items-center justify-center gap-4">
+                    <button id="decrease-time-btn" class="w-12 h-12 bg-gray-200 hover:bg-gray-300 rounded-full flex items-center justify-center text-xl font-bold text-gray-600 transition-all duration-200">
+                        <i class="fa fa-minus"></i>
+                    </button>
+                    <div class="text-5xl font-bold text-primary" id="timer-display">00:00</div>
+                    <button id="increase-time-btn" class="w-12 h-12 bg-gray-200 hover:bg-gray-300 rounded-full flex items-center justify-center text-xl font-bold text-gray-600 transition-all duration-200">
+                        <i class="fa fa-plus"></i>
+                    </button>
+                </div>
+                <p class="text-sm text-gray-600 mt-2">剩余时间（点击±按钮微调）</p>
+            </div>
+
+            <!-- 确认对话框 -->
+            <div id="confirmation-container" class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6 hidden">
+                <div class="flex items-start">
+                    <div class="flex-shrink-0">
+                        <i class="fa fa-exclamation-triangle text-yellow-500 text-xl"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-lg font-medium text-yellow-800" id="confirmation-message">请确认药水已沸腾</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 煎药选项 -->
+            <div id="decoction-options" class="flex flex-wrap justify-center gap-4 mb-4">
+                <button id="first-decoction-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                    <i class="fa fa-clock-o mr-2"></i> 先煎
+                </button>
+                <button id="last-addition-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                    <i class="fa fa-plus-circle mr-2"></i> 后下
+                </button>
+            </div>
+
+            <!-- 控制按钮 -->
+            <div id="control-buttons" class="flex flex-wrap justify-center gap-4">
+                <button id="prev-step-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                    <i class="fa fa-step-backward mr-2"></i> 上一步
+                </button>
+                <button id="start-btn" class="bg-primary hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                    <i class="fa fa-play mr-2"></i> 开始熬制
+                </button>
+                <button id="pause-btn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center hidden">
+                    <i class="fa fa-pause mr-2"></i> 暂停
+                </button>
+                <button id="resume-btn" class="bg-secondary hover:bg-green-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center hidden">
+                    <i class="fa fa-play mr-2"></i> 继续
+                </button>
+                <button id="next-step-btn" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                    <i class="fa fa-step-forward mr-2"></i> 跳过
+                </button>
+                <button id="confirm-btn" class="bg-secondary hover:bg-green-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center hidden">
+                    <i class="fa fa-check mr-2"></i> 确认
+                </button>
+                <button id="reset-btn" class="bg-danger hover:bg-red-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                    <i class="fa fa-refresh mr-2"></i> 重置
+                </button>
+            </div>
+        </div>
+
+        <!-- 语音设置 -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+            <h3 class="text-xl font-bold text-dark mb-4">语音提醒设置</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="volume-slider" class="block text-sm font-medium text-gray-700 mb-2">音量</label>
+                    <input id="volume-slider" type="range" min="0" max="1" step="0.1" value="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>低</span>
+                        <span>高</span>
+                    </div>
+                </div>
+                <div>
+                    <label for="rate-slider" class="block text-sm font-medium text-gray-700 mb-2">语速</label>
+                    <input id="rate-slider" type="range" min="0.5" max="2" step="0.1" value="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>慢</span>
+                        <span>快</span>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4">
+                <button id="test-voice-btn" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-4 rounded-lg shadow transition-all duration-300 flex items-center">
+                    <i class="fa fa-volume-up mr-2"></i> 测试语音
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 完成弹窗 -->
+    <div id="completion-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-8 max-w-md mx-4">
+            <div class="text-center">
+                <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-check text-green-500 text-4xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">熬制完成</h2>
+                <p class="text-gray-600 mb-6">恭喜您！中药熬制已完成。请记得及时服用。</p>
+                <button id="close-modal-btn" class="bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg">
+                    完成
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        // 根据先煎和后下配置生成熬制步骤数组
+        function generateSteps(hasFirstDecoction, hasLastAddition) {
+            const baseSteps = [ ];
+
+            if (hasFirstDecoction) {//备注等待操作类的步骤中duration表示操作用时估计，如果用户在规定的时间内没有完成这一步，就再次发出语音，提醒用户继续操作
+                baseSteps.push(
+                    { title: '将药分别浸泡', instruction: '先煎药单独放入锅中浸泡，其他药另选一容器浸泡。', duration: 180, type: 'operation' },
+                    { title: '等待浸泡', instruction: '等待两种药泡水完成。', duration: 1200, type: 'wait' },
+                    { title: '开火加热先煎药', instruction: '先煎药材开小火加热。', duration: 40, type: 'operation' },
+                    { title: '先煎药熬制', instruction: '先煎药从冷水加入40分钟（简化操作）。', duration: 2400, type: 'wait' },
+                    { title: '投入群药', instruction: '将其他药材加入锅中，开大火与先煎药一同熬制。', duration: 180, type: 'operation' }    
+                );
+            } else {
+                baseSteps.push(
+                    { title: '将药浸泡', instruction: '请将药材放入锅中，加入适量清水浸泡。', duration: 180, type: 'operation' },
+                    { title: '等待浸泡', instruction: '药材泡水1小时，使药材充分吸水。', duration: 3600, type: 'wait' },
+                    { title: '开火加热', instruction: '开中大火加热，开始煎药。', duration: 40, type: 'operation' }
+                );
+            }
+            baseSteps.push(
+                { title: '第一煎等待沸腾', instruction: '等待药液沸腾，沸腾后请点击确认。', duration: 300, type: 'observation' },
+            );
+            if (hasLastAddition) {
+                baseSteps.push(
+                    { title: '转小火熬制', instruction: '药水已沸腾，请转小火保持微沸状态熬制15分钟。', duration: 900, type: 'wait' },
+                    { title: '加入后下药', instruction: '请将后下药材加入锅中。', duration: 0, type: 'operation' },
+                    { title: '继续熬制5分钟', instruction: '后下药加入后，继续熬制5分钟。', duration: 300, type: 'wait' }
+                );
+            }else{
+                baseSteps.push(
+                    { title: '转小火熬制', instruction: '药水已沸腾，请转小火保持微沸状态熬制20分钟。', duration: 1200, type: 'wait' },
+                );
+            }
+
+            baseSteps.push(
+                { title: '滤出药液', instruction: '第一煎完成，滤出药液，然后重新加水没过药液，开大火加热。', duration: 0, type: 'operation' },
+                { title: '第二煎等待沸腾', instruction: '等待药液沸腾，沸腾后请点击确认。', duration: 300, type: 'observation' },
+                { title: '转小火熬制', instruction: '药水已沸腾，请转小火保持微沸状态熬制20分钟。', duration: 1200, type: 'wait' },
+                { title: '完成煎药', instruction: '第二煎完成，滤出药液，与第一煎药液混合。至此中药熬制完成。', duration: 180, type: 'operation' }
+            );
+
+            return baseSteps;
+        }
+
+        // 默认步骤（无先煎、无后下）
+        let steps = generateSteps(false, false);
+
+        // DOM 元素
+        const elements = {
+            startBtn: document.getElementById('start-btn'),
+            pauseBtn: document.getElementById('pause-btn'),
+            resumeBtn: document.getElementById('resume-btn'),
+            confirmBtn: document.getElementById('confirm-btn'),
+            resetBtn: document.getElementById('reset-btn'),
+            stepTitle: document.getElementById('step-title'),
+            stepInstruction: document.getElementById('step-instruction'),
+            timerContainer: document.getElementById('timer-container'),
+            timerDisplay: document.getElementById('timer-display'),
+            confirmationContainer: document.getElementById('confirmation-container'),
+            confirmationMessage: document.getElementById('confirmation-message'),
+            progressBar: document.getElementById('progress-bar'),
+            progressText: document.getElementById('progress-text'),
+            volumeSlider: document.getElementById('volume-slider'),
+            rateSlider: document.getElementById('rate-slider'),
+            testVoiceBtn: document.getElementById('test-voice-btn'),
+            completionModal: document.getElementById('completion-modal'),
+            closeModalBtn: document.getElementById('close-modal-btn'),
+            decoctionOptions: document.getElementById('decoction-options'),
+            firstDecoctionBtn: document.getElementById('first-decoction-btn'),
+            lastAdditionBtn: document.getElementById('last-addition-btn'),
+            stepNavContainer: document.getElementById('step-nav-container'),
+            decreaseTimeBtn: document.getElementById('decrease-time-btn'),
+            increaseTimeBtn: document.getElementById('increase-time-btn'),
+            prevStepBtn: document.getElementById('prev-step-btn'),
+            nextStepBtn: document.getElementById('next-step-btn'),
+            confirmBtn: document.getElementById('confirm-btn')
+        };
+
+        // 状态变量
+        let currentStep = 0;
+        let remainingTime = 0;
+        let timer = null;
+        let operationTimer = null;
+        let isPaused = false;
+        let isStarted = false;
+        let lastReminderTime = 0;
+        let reminderInterval = 300; // 5分钟提醒一次
+
+        // 初始化
+        function init() {
+            renderStepNavButtons();
+            updateStepDisplay();
+            updateProgressBar();
+            setupEventListeners();
+            updateTimerDisplay();
+            updateConfirmationContainer();
+        }
+
+        // 动态渲染步骤导航按钮（竖排）
+        function renderStepNavButtons() {
+            if (!elements.stepNavContainer) return;
+            
+            elements.stepNavContainer.innerHTML = '';
+            
+            steps.forEach((step, index) => {
+                const btn = document.createElement('button');
+                
+                const typeLabel = step.type === 'operation' ? '操作' : 
+                                  step.type === 'observation' ? '观察' : '等待';
+                const typeColor = step.type === 'operation' ? 'bg-orange-100 text-orange-600' : 
+                                  step.type === 'observation' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600';
+                
+                const durationText = step.duration > 0 ? formatTime(step.duration) : '';
+                const durationBadge = durationText ? `<span class="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full">${durationText}</span>` : '';
+                
+                btn.className = index === 0 
+                    ? 'step-nav-btn bg-blue-50 border-2 border-blue-500 rounded-xl p-3 text-left hover:bg-blue-100 transition-all duration-200 flex items-start gap-3'
+                    : 'step-nav-btn bg-gray-50 border border-gray-200 rounded-xl p-3 text-left hover:bg-gray-100 transition-all duration-200 flex items-start gap-3';
+                
+                btn.innerHTML = `
+                    <div class="flex-shrink-0">
+                        <span class="w-8 h-8 rounded-full ${index === 0 ? 'bg-blue-500 text-white' : 'bg-gray-400 text-white'} flex items-center justify-center text-sm font-bold">${index + 1}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="font-medium text-gray-800 text-sm">${step.title}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full ${typeColor}">${typeLabel}</span>
+                            ${durationBadge}
+                        </div>
+                        <p class="text-xs text-gray-500 truncate">${step.instruction}</p>
+                    </div>
+                    ${index === 0 ? '<i class="fa fa-circle text-blue-500 text-xs mt-1"></i>' : ''}
+                `;
+                
+                btn.addEventListener('click', () => {
+                    if (index <= currentStep) {
+                        showStepDetails(index);
+                    }
+                });
+                
+                elements.stepNavContainer.appendChild(btn);
+            });
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            elements.startBtn.addEventListener('click', startTimer);
+            elements.pauseBtn.addEventListener('click', pauseTimer);
+            elements.resumeBtn.addEventListener('click', resumeTimer);
+            elements.confirmBtn.addEventListener('click', confirmStep);
+            elements.resetBtn.addEventListener('click', resetTimer);
+
+            elements.volumeSlider.addEventListener('input', updateVoiceSettings);
+            elements.rateSlider.addEventListener('input', updateVoiceSettings);
+            elements.testVoiceBtn.addEventListener('click', testVoice);
+            elements.closeModalBtn.addEventListener('click', closeCompletionModal);
+
+            // 煎药选项点击事件
+            elements.firstDecoctionBtn.addEventListener('click', handleOptionChange);
+            elements.lastAdditionBtn.addEventListener('click', handleOptionChange);
+            
+            // 时间微调按钮事件
+            elements.decreaseTimeBtn.addEventListener('click', () => adjustTime(-60));
+            elements.increaseTimeBtn.addEventListener('click', () => adjustTime(60));
+            
+            // 步骤跳转按钮事件
+            elements.prevStepBtn.addEventListener('click', goToPrevStep);
+            elements.nextStepBtn.addEventListener('click', goToNextStep);
+        }
+
+        // 返回上一步
+        function goToPrevStep() {
+            if (currentStep > 0) {
+                if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+                if (operationTimer) {
+                    clearTimeout(operationTimer);
+                    operationTimer = null;
+                }
+                
+                window.speechSynthesis.cancel();
+                
+                currentStep--;
+                remainingTime = 0;
+                
+                updateStepDisplay();
+                updateProgressBar();
+                updateButtonVisibility();
+                updateTimerDisplay();
+                updateConfirmationContainer();
+                updateStepNavButtons();
+                
+                elements.timerContainer.classList.add('hidden');
+                speakText(`已返回步骤 ${currentStep + 1}: ${steps[currentStep].title}`);
+            }
+        }
+
+        // 跳转到下一步（跳过当前步骤）
+        function goToNextStep() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+            if (operationTimer) {
+                clearTimeout(operationTimer);
+                operationTimer = null;
+            }
+            
+            window.speechSynthesis.cancel();
+            
+            remainingTime = 0;
+            
+            if (currentStep < steps.length - 1) {
+                currentStep++;
+                
+                updateStepDisplay();
+                updateProgressBar();
+                updateButtonVisibility();
+                updateTimerDisplay();
+                updateConfirmationContainer();
+                updateStepNavButtons();
+                
+                elements.timerContainer.classList.add('hidden');
+                speakText(`步骤 ${currentStep + 1}: ${steps[currentStep].title}。${steps[currentStep].instruction}`);
+            } else {
+                completion();
+            }
+        }
+
+        // 调整剩余时间（单位：秒）
+        function adjustTime(seconds) {
+            remainingTime += seconds;
+            
+            if (remainingTime <= 0) {
+                remainingTime = 0;
+                clearInterval(timer);
+                timer = null;
+                nextStep();
+            } else {
+                updateTimerDisplay();
+                updateProgressBar();
+            }
+        }
+
+        // 处理煎药选项变化
+        function handleOptionChange(event) {
+            if (isStarted) return;
+            
+            const target = event.target.closest('button');
+            if (target === elements.firstDecoctionBtn) {
+                target.classList.toggle('ring-4');
+                target.classList.toggle('ring-indigo-300');
+                target.classList.toggle('scale-105');
+            } else if (target === elements.lastAdditionBtn) {
+                target.classList.toggle('ring-4');
+                target.classList.toggle('ring-pink-300');
+                target.classList.toggle('scale-105');
+            }
+            
+            const hasFirstDecoction = elements.firstDecoctionBtn.classList.contains('ring-4');
+            const hasLastAddition = elements.lastAdditionBtn.classList.contains('ring-4');
+            
+            steps = generateSteps(hasFirstDecoction, hasLastAddition);
+            currentStep = 0;
+            remainingTime = 0;
+            
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+            if (operationTimer) {
+                clearTimeout(operationTimer);
+                operationTimer = null;
+            }
+            
+            renderStepNavButtons();
+            updateStepDisplay();
+            updateProgressBar();
+            updateButtonVisibility();
+            updateTimerDisplay();
+            updateConfirmationContainer();
+            
+            elements.timerContainer.classList.add('hidden');
+        }
+
+        // 开始定时器
+        function startTimer() {
+            isStarted = true;
+            elements.prevStepBtn.classList.add('hidden');
+            elements.nextStepBtn.classList.add('hidden');
+            elements.decoctionOptions.classList.add('hidden');
+            
+            const currentStepData = steps[currentStep];
+            
+            if (currentStepData.type === 'operation') {
+                // 操作步骤，需要用户确认
+                elements.timerContainer.classList.add('hidden');
+                showConfirmation(`请确认已完成"${currentStepData.title}"操作`);
+                speakText(currentStepData.instruction);
+                
+                // 如果有操作时长限制，启动超时提醒
+                if (currentStepData.duration > 0) {
+                    if (operationTimer) {
+                        clearTimeout(operationTimer);
+                        operationTimer = null;
+                    }
+                    operationTimer = setTimeout(() => {
+                        speakText(`请尽快完成"${currentStepData.title}"操作：${currentStepData.instruction}`);
+                    }, currentStepData.duration * 1000);
+                }
+            } else if (currentStepData.type === 'observation') {
+                // 观察步骤，需要用户确认
+                elements.timerContainer.classList.add('hidden');
+                showConfirmation(currentStepData.instruction);
+                speakText(currentStepData.instruction);
+                lastReminderTime = Date.now();
+                
+                // 如果有观察时长限制，启动超时提醒
+                if (currentStepData.duration > 0) {
+                    if (operationTimer) {
+                        clearTimeout(operationTimer);
+                        operationTimer = null;
+                    }
+                    operationTimer = setTimeout(() => {
+                        speakText(`请尽快观察并确认：${currentStepData.instruction}`);
+                    }, currentStepData.duration * 1000);
+                }
+            } else {
+                // 等待步骤，开始计时
+                startCountdown();
+            }
+
+            updateButtonVisibility();
+        }
+
+        // 开始倒计时
+        function startCountdown() {
+            const currentStepData = steps[currentStep];
+            remainingTime = currentStepData.duration;
+            
+            if (remainingTime > 0) {
+                elements.timerContainer.classList.remove('hidden');
+                updateTimerDisplay();
+                speakText(`${currentStepData.title}开始，${formatTimeForSpeech(remainingTime)}`);
+                
+                timer = setInterval(() => {
+                    remainingTime--;
+                    updateTimerDisplay();
+                    updateProgressBar();
+                    
+                    if (remainingTime <= 0) {
+                        clearInterval(timer);
+                        nextStep();
+                    }
+                }, 1000);
+            } else {
+                nextStep();
+            }
+        }
+
+        // 暂停定时器
+        function pauseTimer() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+                isPaused = true;
+                updateButtonVisibility();
+                speakText('定时器已暂停');
+            }
+        }
+
+        // 继续定时器
+        function resumeTimer() {
+            isPaused = false;
+            startCountdown();
+            updateButtonVisibility();
+            speakText('定时器已继续');
+        }
+
+        // 确认步骤
+        function confirmStep() {
+            if (operationTimer) {
+                clearTimeout(operationTimer);
+                operationTimer = null;
+            }
+            hideConfirmation();
+            nextStep();
+        }
+
+        // 重置定时器
+        function resetTimer() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+            if (operationTimer) {
+                clearTimeout(operationTimer);
+                operationTimer = null;
+            }
+            
+            currentStep = 0;
+            remainingTime = 0;
+            isPaused = false;
+            isStarted = false;
+            lastReminderTime = 0;
+            
+            updateStepDisplay();
+            updateProgressBar();
+            updateButtonVisibility();
+            updateTimerDisplay();
+            updateConfirmationContainer();
+            updateStepNavButtons();
+            
+            elements.timerContainer.classList.add('hidden');
+            elements.prevStepBtn.classList.remove('hidden');
+            elements.nextStepBtn.classList.remove('hidden');
+            elements.decoctionOptions.classList.remove('hidden');
+            
+            elements.firstDecoctionBtn.classList.remove('ring-4', 'ring-indigo-300', 'scale-105');
+            elements.lastAdditionBtn.classList.remove('ring-4', 'ring-pink-300', 'scale-105');
+            
+            speakText('定时器已重置');
+        }
+
+        // 下一步
+        function nextStep() {
+            currentStep++;
+            
+            elements.timerContainer.classList.add('hidden');
+            
+            if (currentStep < steps.length) {
+                updateStepDisplay();
+                updateProgressBar();
+                updateStepNavButtons();
+                startTimer();
+            } else {
+                // 熬制完成
+                completion();
+            }
+        }
+
+        // 熬制完成
+        function completion() {
+            elements.timerContainer.classList.add('hidden');
+            elements.completionModal.classList.remove('hidden');
+            speakText('恭喜您！中药熬制已完成。请记得及时服用。');
+        }
+
+        // 关闭完成弹窗
+        function closeCompletionModal() {
+            elements.completionModal.classList.add('hidden');
+            resetTimer();
+        }
+
+        // 更新步骤显示
+        function updateStepDisplay() {
+            if (currentStep < steps.length) {
+                const stepData = steps[currentStep];
+                elements.stepTitle.textContent = `步骤 ${currentStep + 1}: ${stepData.title}`;
+                elements.stepInstruction.textContent = stepData.instruction;
+            }
+        }
+
+        // 更新进度条
+        function updateProgressBar() {
+            const currentStepData = steps[currentStep];
+            let progress = 0;
+            let progressText = '';
+            
+            if (currentStepData.type === 'wait' && currentStepData.duration > 0) {
+                // 计算等待步骤的进度
+                const totalTime = currentStepData.duration;
+                const elapsed = totalTime - remainingTime;
+                progress = Math.min((elapsed / totalTime) * 100, 100);
+                progressText = `进行中... 剩余时间: ${formatTime(remainingTime)}`;
+            } else if (currentStepData.type === 'operation') {
+                // 操作步骤
+                progress = 0;
+                progressText = '请立即执行操作';
+            } else if (currentStepData.type === 'observation') {
+                // 观察步骤
+                progress = 0;
+                progressText = '请仔细观察并确认';
+                
+                // 定期提醒
+                const now = Date.now();
+                if (now - lastReminderTime > reminderInterval * 1000) {
+                    speakText(`请检查药水是否已经沸腾，沸腾后请点击确认`);
+                    lastReminderTime = now;
+                }
+            } else {
+                progress = 0;
+                progressText = '准备就绪';
+            }
+            
+            elements.progressBar.style.width = `${progress}%`;
+            elements.progressText.textContent = progressText;
+        }
+
+        // 更新定时器显示
+        function updateTimerDisplay() {
+            elements.timerDisplay.textContent = formatTime(remainingTime);
+        }
+
+        // 显示确认对话框
+        function showConfirmation(message) {
+            elements.confirmationMessage.textContent = message;
+            elements.confirmationContainer.classList.remove('hidden');
+        }
+
+        // 隐藏确认对话框
+        function hideConfirmation() {
+            elements.confirmationContainer.classList.add('hidden');
+        }
+
+        // 更新确认对话框
+        function updateConfirmationContainer() {
+            hideConfirmation();
+        }
+
+        // 更新按钮可见性
+        function updateButtonVisibility() {
+            const currentStepData = steps[currentStep];
+            
+            elements.startBtn.classList.add('hidden');
+            elements.pauseBtn.classList.add('hidden');
+            elements.resumeBtn.classList.add('hidden');
+            elements.confirmBtn.classList.add('hidden');
+            
+            if (!isStarted) {
+                elements.startBtn.classList.remove('hidden');
+            } else if (isPaused) {
+                elements.resumeBtn.classList.remove('hidden');
+            } else if (currentStepData.type === 'operation' || currentStepData.type === 'observation') {
+                elements.confirmBtn.classList.remove('hidden');
+            } else {
+                elements.pauseBtn.classList.remove('hidden');
+            }
+        }
+
+        // 更新步骤导航按钮状态
+        function updateStepNavButtons() {
+            const navButtons = document.querySelectorAll('.step-nav-btn');
+            navButtons.forEach((btn, index) => {
+                const numberSpan = btn.querySelector('span:first-child');
+                const indicatorIcon = btn.querySelector('i');
+                
+                if (index < currentStep) {
+                    // 已完成的步骤
+                    btn.className = 'step-nav-btn bg-green-50 border-2 border-green-300 rounded-xl p-3 text-left hover:bg-green-100 transition-all duration-200 flex items-start gap-3';
+                    numberSpan.className = 'w-8 h-8 rounded-full bg-green-500 text-white flex items-center justify-center text-sm font-bold';
+                    if (indicatorIcon) {
+                        indicatorIcon.className = 'fa fa-check-circle text-green-500 text-xs mt-1';
+                    }
+                } else if (index === currentStep) {
+                    // 当前步骤
+                    btn.className = 'step-nav-btn bg-blue-50 border-2 border-blue-500 rounded-xl p-3 text-left hover:bg-blue-100 transition-all duration-200 flex items-start gap-3 shadow-md';
+                    numberSpan.className = 'w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold';
+                    if (indicatorIcon) {
+                        indicatorIcon.className = 'fa fa-circle text-blue-500 text-xs mt-1';
+                    }
+                } else {
+                    // 未开始的步骤
+                    btn.className = 'step-nav-btn bg-gray-50 border border-gray-200 rounded-xl p-3 text-left hover:bg-gray-100 transition-all duration-200 flex items-start gap-3 opacity-60';
+                    numberSpan.className = 'w-8 h-8 rounded-full bg-gray-300 text-white flex items-center justify-center text-sm font-bold';
+                    if (indicatorIcon) {
+                        indicatorIcon.remove();
+                    }
+                }
+            });
+        }
+
+        // 显示步骤详情
+        function showStepDetails(stepIndex) {
+            if (stepIndex >= 0 && stepIndex < steps.length) {
+                // 可以在这里添加显示步骤详情的逻辑
+                console.log(`显示步骤 ${stepIndex + 1} 详情`);
+            }
+        }
+
+        // 更新语音设置
+        function updateVoiceSettings() {
+            // 语音设置会在 speakText 函数中使用
+        }
+
+        // 测试语音
+        function testVoice() {
+            speakText('这是语音测试，您可以调整音量和语速。');
+        }
+
+        // 语音播报
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.volume = parseFloat(elements.volumeSlider.value);
+                utterance.rate = parseFloat(elements.rateSlider.value);
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // 格式化时间（显示用）
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 格式化时间（语音播报用）
+        function formatTimeForSpeech(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            
+            if (mins > 0 && secs > 0) {
+                return `剩余时间${mins}分钟${secs}秒`;
+            } else if (mins > 0) {
+                return `剩余时间${mins}分钟`;
+            } else {
+                return `剩余时间${secs}秒`;
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
